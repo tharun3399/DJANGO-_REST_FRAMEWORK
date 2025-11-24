@@ -1,0 +1,85 @@
+// Visualization Script
+// Visualization Script
+const template = `
+<div style="font-family: Arial, sans-serif; margin: 12px;">
+  <h3 style="margin: 0 0 8px 0;">Token Lengths</h3>
+  <div id="status" style="margin-bottom: 8px; font-size: 12px; color: #444;"></div>
+  <canvas id="tokenChart" height="120"></canvas>
+  <div id="fallback" style="margin-top: 10px; font-size: 12px; color: #666;"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.min.js"></script>
+  <script>
+    pm.getData(function (err, data) {
+      var statusText = 'HTTP Status: ' + (data && data.status != null ? data.status : 'N/A');
+      document.getElementById('status').innerText = statusText;
+
+      var accessLen = (data && data.tokens && typeof data.tokens.access === 'string') ? data.tokens.access.length : null;
+      var refreshLen = (data && data.tokens && typeof data.tokens.refresh === 'string') ? data.tokens.refresh.length : null;
+
+      var labels = ['access', 'refresh'];
+      var values = [accessLen !== null ? accessLen : 0, refreshLen !== null ? refreshLen : 0];
+      var missing = [];
+      if (accessLen === null) missing.push('access');
+      if (refreshLen === null) missing.push('refresh');
+
+      if (missing.length) {
+        document.getElementById('fallback').innerText = 'Missing token(s): ' + missing.join(', ') + '. Showing 0 for missing values.';
+      } else {
+        document.getElementById('fallback').innerText = '';
+      }
+
+      var ctx = document.getElementById('tokenChart');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Token length (characters)',
+            data: values,
+            backgroundColor: ['#4e79a7', '#f28e2b'],
+            borderColor: ['#3a5a7a', '#bd6c1f'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          legend: { display: true },
+          title: { display: false },
+          scales: {
+            yAxes: [{
+              ticks: { beginAtZero: true, precision: 0 },
+              scaleLabel: { display: true, labelString: 'Characters' }
+            }],
+            xAxes: [{
+              scaleLabel: { display: true, labelString: 'Token type' }
+            }]
+          },
+          tooltips: {
+            callbacks: {
+              label: function(tooltipItem) {
+                return 'Length: ' + tooltipItem.yLabel;
+              }
+            }
+          }
+        }
+      });
+    });
+  </script>
+</div>`;
+
+function createPayload() {
+  var statusCode = pm.response ? pm.response.code : null;
+  var body;
+  try {
+    body = pm.response ? pm.response.json() : {};
+  } catch (e) {
+    body = {};
+  }
+  var access = (body && typeof body.access === 'string') ? body.access : null;
+  var refresh = (body && typeof body.refresh === 'string') ? body.refresh : null;
+  return {
+    status: statusCode,
+    tokens: { access: access, refresh: refresh }
+  };
+}
+
+pm.visualizer.set(template, createPayload());
